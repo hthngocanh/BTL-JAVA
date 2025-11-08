@@ -2,7 +2,9 @@
     "java.project.sourcePaths": [
         "."
     ],
-    "java.project.referencedLibraries": [],
+    "java.project.referencedLibraries": [
+        "lib/mssql-jdbc-12.4.2.jre11.jar"
+    ],
         "java.home": "/Users/hoangthingocanh/Library/Java/JavaVirtualMachines/openjdk-23.0.1/Contents/Home",
         "java.debug.settings.onBuildFailureProceed": true
 }

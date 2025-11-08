@@ -1,0 +1,57 @@
+============================================
+HƯỚNG DẪN CRUD - QUẢN LÝ NHIỆM VỤ
+============================================
+
+CẤU TRÚC PROJECT:
+src/dao/NhiemVuDAO.java    - CRUD operations
+src/views/CreateTaskDialog.java - Dialog thêm/sửa
+src/views/TaskManagerLayout.java - Màn hình chính
+
+============================================
+CHỨC NĂNG CRUD:
+============================================
+
+1. CREATE (Tạo nhiệm vụ):
+   - Nút "Tạo nhiệm vụ"
+   - Nhập: Tiêu đề, Mô tả, Người phụ trách, Trạng thái, Độ ưu tiên, Deadline
+   - Lưu vào DB, tự động reload
+
+2. READ (Xem danh sách):
+   - Tự động load khi mở app
+   - Nút "Làm mới" để reload
+
+3. UPDATE (Sửa nhiệm vụ):
+   - Nút "Sửa" → Chỉnh sửa → Lưu
+   - Cập nhật DB, tự động reload
+
+4. DELETE (Xóa nhiệm vụ):
+   - Nút "Xóa" → Xác nhận → Xóa
+   - Xóa khỏi DB, tự động reload
+
+============================================
+CÁCH CHẠY:
+============================================
+./build.sh && ./run.sh
+
+============================================
+CODE CHÚ THÍCH:
+============================================
+
+NhiemVuDAO.java:
+- insert(NhiemVu nv)   : Thêm mới (CREATE)
+- update(NhiemVu nv)   : Cập nhật (UPDATE)
+- delete(String id)    : Xóa (DELETE)
+- findById(String id)  : Tìm 1 bản ghi (READ ONE)
+- getAll()             : Lấy tất cả (READ ALL)
+
+CreateTaskDialog.java:
+- Mode.CREATE : Chế độ tạo mới
+- Mode.EDIT   : Chế độ chỉnh sửa
+- Có validation kiểm tra dữ liệu
+
+TaskManagerLayout.java:
+- loadData()    : Load từ DB lên table
+- ButtonEditor  : Xử lý nút Sửa/Xóa
+- Tự động reload sau mỗi thao tác
+
+============================================

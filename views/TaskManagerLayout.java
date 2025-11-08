@@ -2,13 +2,20 @@ package views;
 
 import javax.swing.*;
 import javax.swing.table.*;
+
+import dao.NhanVienDAO;
+import dao.NhiemVuDAO;
+import model.NhanVien;
+import model.NhiemVu;
+
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.util.*;
+import java.util.List;
 import java.io.FileWriter;
 
 // Demo class Task
-class Task {
+class LocalTask {
     private int id;
     private String title;
     private String description;
@@ -17,7 +24,7 @@ class Task {
     private String priority;
     private String deadline;
 
-    public Task(int id, String title, String description, String assignedUser,
+    public LocalTask(int id, String title, String description, String assignedUser,
                 String status, String priority, String deadline) {
         this.id = id;
         this.title = title;
@@ -44,169 +51,6 @@ class Task {
     public void setDeadline(String deadline) { this.deadline = deadline; }
 }
 
-// Dialog tạo hoặc sửa nhiệm vụ
-class CreateTaskDialog extends JDialog {
-    public enum Mode { CREATE, EDIT }
-
-    private Mode mode;
-    private Task task;
-    private Task createdTask = null;
-
-    private JTextField titleField;
-    private JTextArea descriptionArea;
-    private JComboBox<String> assignedUserCombo;
-    private JComboBox<String> statusCombo;
-    private JComboBox<String> priorityCombo;
-    private JTextField deadlineField;
-
-    public CreateTaskDialog(Frame owner) {
-        super(owner, true);
-        this.mode = Mode.CREATE;
-        initUI();
-    }
-
-    public CreateTaskDialog(Frame owner, Task task) {
-        super(owner, true);
-        this.mode = Mode.EDIT;
-        this.task = task;
-        initUI();
-        loadTaskData(task);
-    }
-
-    private void loadTaskData(Task task) {
-        titleField.setText(task.getTitle());
-        descriptionArea.setText(task.getDescription());
-        assignedUserCombo.setSelectedItem(task.getAssignedUser());
-        statusCombo.setSelectedItem(task.getStatus());
-        priorityCombo.setSelectedItem(task.getPriority());
-        deadlineField.setText(task.getDeadline());
-    }
-
-    public Task getCreatedTask() { return createdTask; }
-
-    private void initUI() {
-        JPanel mainPanel = new JPanel(new BorderLayout(10,10));
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(10,15,10,15));
-        mainPanel.setBackground(Color.WHITE);
-        mainPanel.setBorder(BorderFactory.createLineBorder(Color.GRAY,2));
-
-        // Header
-        JPanel titlePanel = new JPanel(new BorderLayout());
-        titlePanel.setOpaque(false);
-        JLabel dialogTitle = new JLabel(mode==Mode.CREATE?"Tạo nhiệm vụ mới":"Cập nhật nhiệm vụ");
-        dialogTitle.setFont(new Font("Segoe UI", Font.BOLD, 18));
-        JButton closeButton = new JButton("X");
-        closeButton.setForeground(Color.RED);
-        closeButton.setFocusPainted(false);
-        closeButton.setContentAreaFilled(false);
-        closeButton.setBorderPainted(false);
-        closeButton.addActionListener(e -> dispose());
-        titlePanel.add(dialogTitle, BorderLayout.CENTER);
-        titlePanel.add(closeButton, BorderLayout.EAST);
-
-        // Form
-        JPanel formPanel = new JPanel(new GridBagLayout());
-        formPanel.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(5,5,5,5);
-        gbc.anchor = GridBagConstraints.WEST;
-
-        gbc.gridx=0; gbc.gridy=0;
-        formPanel.add(new JLabel("Tiêu đề"), gbc);
-        gbc.gridx=1; gbc.gridy=0; gbc.gridwidth=2; gbc.fill=GridBagConstraints.HORIZONTAL;
-        titleField = new JTextField(25);
-        formPanel.add(titleField, gbc);
-
-        gbc.gridx=0; gbc.gridy=1;
-        formPanel.add(new JLabel("Mô tả"), gbc);
-        gbc.gridx=1; gbc.gridy=1; gbc.gridwidth=2; gbc.fill=GridBagConstraints.HORIZONTAL;
-        descriptionArea = new JTextArea(4,25);
-        descriptionArea.setLineWrap(true);
-        descriptionArea.setWrapStyleWord(true);
-        JScrollPane scrollDesc = new JScrollPane(descriptionArea);
-        formPanel.add(scrollDesc, gbc);
-
-        gbc.gridx=0; gbc.gridy=2; gbc.gridwidth=1; gbc.fill=GridBagConstraints.NONE;
-        formPanel.add(new JLabel("Người phụ trách"), gbc);
-        gbc.gridx=1; gbc.gridy=2; gbc.gridwidth=2; gbc.fill=GridBagConstraints.HORIZONTAL;
-        assignedUserCombo = new JComboBox<>(new String[]{"Nguyen Van A","Tran Thi B","Le Van C"});
-        formPanel.add(assignedUserCombo, gbc);
-
-        gbc.gridwidth=1; gbc.fill=GridBagConstraints.NONE;
-        gbc.gridx=0; gbc.gridy=3;
-        formPanel.add(new JLabel("Trạng thái"), gbc);
-        gbc.gridx=1; gbc.gridy=3;
-        statusCombo = new JComboBox<>(new String[]{"Mới","Đang làm","Hoàn thành"});
-        formPanel.add(statusCombo, gbc);
-
-        gbc.gridx=2; gbc.gridy=3;
-        JPanel priorityPanel = new JPanel(new FlowLayout(FlowLayout.LEFT,5,0));
-        priorityPanel.setOpaque(false);
-        priorityPanel.add(new JLabel("Độ ưu tiên"));
-        priorityCombo = new JComboBox<>(new String[]{"Thấp","Trung bình","Cao"});
-        priorityPanel.add(priorityCombo);
-        formPanel.add(priorityPanel, gbc);
-
-        gbc.gridx=0; gbc.gridy=4; gbc.gridwidth=2; gbc.fill=GridBagConstraints.HORIZONTAL;
-        formPanel.add(new JLabel("Deadline"), gbc);
-        gbc.gridx=1; gbc.gridy=4; gbc.gridwidth=2; gbc.fill=GridBagConstraints.HORIZONTAL;
-        deadlineField = new JTextField();
-        formPanel.add(deadlineField, gbc);
-
-        // Buttons
-        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        buttonPanel.setOpaque(false);
-        JButton cancelButton = new JButton("HỦY");
-        cancelButton.addActionListener(e->dispose());
-        JButton saveButton = new JButton(mode==Mode.CREATE?"Tạo nhiệm vụ":"Cập nhật nhiệm vụ");
-        saveButton.setBackground(new Color(70,130,250));
-        saveButton.setForeground(Color.WHITE);
-        saveButton.setOpaque(true);
-        saveButton.setBorderPainted(false);
-
-        saveButton.addActionListener(e -> {
-            String title = titleField.getText().trim();
-            String description = descriptionArea.getText().trim();
-            String assignedUser = (String) assignedUserCombo.getSelectedItem();
-            String status = (String) statusCombo.getSelectedItem();
-            String priority = (String) priorityCombo.getSelectedItem();
-            String deadline = deadlineField.getText().trim();
-
-            if(mode==Mode.CREATE){
-                createdTask = new Task((int)(Math.random()*10000), title, description, assignedUser, status, priority, deadline);
-            } else if(mode==Mode.EDIT){
-                task.setTitle(title);
-                task.setDescription(description);
-                task.setAssignedUser(assignedUser);
-                task.setStatus(status);
-                task.setPriority(priority);
-                task.setDeadline(deadline);
-            }
-            dispose();
-        });
-
-        buttonPanel.add(cancelButton);
-        buttonPanel.add(saveButton);
-
-        mainPanel.add(titlePanel, BorderLayout.NORTH);
-        mainPanel.add(formPanel, BorderLayout.CENTER);
-        mainPanel.add(buttonPanel, BorderLayout.SOUTH);
-
-        add(mainPanel);
-        setUndecorated(true);
-        pack();
-        setLocationRelativeTo(getOwner());
-    }
-}
-
-// Panel Đánh giá tạm
-class DanhGiaPanel extends JPanel {
-    public DanhGiaPanel() {
-        setBackground(Color.LIGHT_GRAY);
-        add(new JLabel("Panel Đánh giá"));
-    }
-}
-
 // TaskManagerLayout chính
 public class TaskManagerLayout {
 
@@ -229,11 +73,12 @@ public class TaskManagerLayout {
             JPanel panelQuanLy = createQuanLyPanel(frame, taskModel);
             DanhGiaPanel panelDanhGia = new DanhGiaPanel();
             ReportPanel panelReport = new ReportPanel();
+            StaffPanel panelStaff = new StaffPanel(frame);
 
             mainPanel.add(panelQuanLy,"QUANLY");
             mainPanel.add(panelDanhGia,"DANHGIA");
             mainPanel.add(panelReport, "REPORT");
-
+            mainPanel.add(panelStaff, "STAFF");
 
             // NAV PANEL
             JPanel navPanel = new JPanel(new BorderLayout());
@@ -309,6 +154,8 @@ public class TaskManagerLayout {
             taskBtn.addActionListener(e -> cardLayout.show(mainPanel,"QUANLY"));
             reviewBtn.addActionListener(e -> cardLayout.show(mainPanel,"DANHGIA"));
             reportBtn.addActionListener(e -> cardLayout.show(mainPanel, "REPORT"));
+            staffBtn.addActionListener(e -> cardLayout.show(mainPanel, "STAFF"));
+
             taskBtn.setBackground(new Color(80,110,160));
 
             frame.add(navPanel,BorderLayout.WEST);
@@ -326,17 +173,19 @@ public class TaskManagerLayout {
         mainTitle.setFont(new Font("Segoe UI", Font.BOLD,24));
         mainTitle.setBorder(new EmptyBorder(0,0,10,0));
 
+        // Summary panel sẽ được cập nhật sau khi load data
         JPanel summaryPanel = new JPanel(new GridBagLayout());
         summaryPanel.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(0,10,0,10);
         gbc.gridy=0;
 
+        // Tạo summary boxes với giá trị tạm thời
         JPanel[] boxes = {
-                createSummaryBox("Quá hạn: 2", new Color(255,220,220)),
-                createSummaryBox("Đang thực hiện: 1", new Color(220,230,255)),
-                createSummaryBox("Hoàn thành: 2", new Color(220,255,220)),
-                createSummaryBox("Cần làm: 1", new Color(230,230,230))
+                createSummaryBox("Quá hạn: 0", new Color(255,220,220)),
+                createSummaryBox("Đang thực hiện: 0", new Color(220,230,255)),
+                createSummaryBox("Hoàn thành: 0", new Color(220,255,220)),
+                createSummaryBox("Cần làm: 0", new Color(230,230,230))
         };
         for(int i=0;i<boxes.length;i++){
             gbc.gridx=i;
@@ -353,10 +202,13 @@ public class TaskManagerLayout {
         JTable table = new JTable(model);
         table.setRowHeight(30);
 
-        TableColumn actionColumn = table.getColumnModel().getColumn(5);
-        actionColumn.setCellRenderer(new ButtonRenderer());
-        actionColumn.setCellEditor(new ButtonEditor(table));
-        actionColumn.setPreferredWidth(160);
+        // Thêm action column chỉ khi có ít nhất 6 cột
+        if (table.getColumnModel().getColumnCount() >= 6) {
+            TableColumn actionColumn = table.getColumnModel().getColumn(5);
+            actionColumn.setCellRenderer(new ButtonRenderer());
+            actionColumn.setCellEditor(new ButtonEditor(table, boxes));
+            actionColumn.setPreferredWidth(160);
+        }
 
         JScrollPane scrollPane = new JScrollPane(table);
 
@@ -392,8 +244,19 @@ public class TaskManagerLayout {
             }
         });
 
+        JButton refreshBtn = new JButton("Làm mới");
+        refreshBtn.setBackground(new Color(130, 130, 230));
+        refreshBtn.setForeground(Color.WHITE);
+        refreshBtn.setFocusPainted(false);
+        refreshBtn.setOpaque(true);
+        refreshBtn.setBorder(BorderFactory.createEmptyBorder(5,15,5,15));
+        refreshBtn.addActionListener(e -> {
+            loadData(model, boxes);
+        });
+
         JPanel rightPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT,10,0));
         rightPanel.setOpaque(false);
+        rightPanel.add(refreshBtn);
         rightPanel.add(addBtn);
         rightPanel.add(exportBtn);
 
@@ -411,10 +274,9 @@ public class TaskManagerLayout {
         content.add(scrollPane,BorderLayout.CENTER);
         panel.add(content, BorderLayout.CENTER);
 
-
         // ===== Add task action =====
         addBtn.addActionListener(e -> {
-            CreateOrUpdateTaskDialog dialog = new CreateOrUpdateTaskDialog(frame, CreateOrUpdateTaskDialog.Mode.CREATE);
+            CreateTaskDialog dialog = new CreateTaskDialog(frame, model);
             dialog.setVisible(true);
             Task newTask = dialog.getCreatedTask();
             if(newTask != null){
@@ -430,7 +292,74 @@ public class TaskManagerLayout {
             }
         });
 
+        // Load data khi khởi tạo
+        loadData(model, boxes);
+
         return panel;
+    }
+
+    private static void loadData(DefaultTableModel tableModel, JPanel[] summaryBoxes) {
+        tableModel.setRowCount(0); // Xóa dữ liệu cũ
+
+        int quaHan = 0, dangThucHien = 0, hoanThanh = 0, canLam = 0;
+
+        try {
+            NhiemVuDAO nhiemVuDAO = new NhiemVuDAO();
+            List<NhiemVu> list = nhiemVuDAO.getAll();
+
+            for (NhiemVu nv : list) {
+                // Thêm vào table
+                tableModel.addRow(new Object[]{
+                    nv.getId(),           // ID
+                    nv.getTen(),          // Tiêu đề
+                    nv.getNguoiPhuTrach(), // Người phụ trách
+                    nv.getTrangThai(),    // Trạng thái
+                    nv.getDoUuTien(),     // Độ ưu tiên
+                    ""                    // Hành động
+                });
+
+                // Đếm số lượng theo trạng thái
+                String trangThai = nv.getTrangThai();
+                if (trangThai != null) {
+                    switch (trangThai) {
+                        case "Quá hạn": quaHan++; break;
+                        case "Đang làm": dangThucHien++; break;
+                        case "Hoàn thành": hoanThanh++; break;
+                        case "Cần làm": canLam++; break;
+                        default: canLam++; break;
+                    }
+                }
+            }
+
+            // Cập nhật summary boxes
+            updateSummaryBoxes(summaryBoxes, quaHan, dangThucHien, hoanThanh, canLam);
+
+            System.out.println("Đã load " + list.size() + " nhiệm vụ từ database");
+
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(null, "Lỗi load dữ liệu: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private static void updateSummaryBoxes(JPanel[] boxes, int quaHan, int dangThucHien, int hoanThanh, int canLam) {
+        // Cập nhật text cho các summary box
+        if (boxes.length >= 4) {
+            updateBoxText(boxes[0], "Quá hạn: " + quaHan);
+            updateBoxText(boxes[1], "Đang thực hiện: " + dangThucHien);
+            updateBoxText(boxes[2], "Hoàn thành: " + hoanThanh);
+            updateBoxText(boxes[3], "Cần làm: " + canLam);
+        }
+    }
+
+    private static void updateBoxText(JPanel box, String newText) {
+        // Tìm JLabel trong box và cập nhật text
+        for (Component comp : box.getComponents()) {
+            if (comp instanceof JLabel) {
+                ((JLabel) comp).setText(newText);
+                break;
+            }
+        }
     }
 
     private static JPanel createSummaryBox(String text, Color color){
@@ -500,33 +429,71 @@ public class TaskManagerLayout {
     static class ButtonEditor extends AbstractCellEditor implements TableCellEditor{
         private final ActionPanel panel;
         private final JTable table;
+        private final JPanel[] summaryBoxes;
         private int row;
 
-        public ButtonEditor(JTable table){
+        public ButtonEditor(JTable table, JPanel[] summaryBoxes){
             this.table = table;
+            this.summaryBoxes = summaryBoxes;
             this.panel = new ActionPanel();
 
             panel.getEditButton().addActionListener(e -> {
-                int taskId = (int)table.getValueAt(row,0);
+                String taskId = table.getValueAt(row,0).toString();
                 String title = (String)table.getValueAt(row,1);
                 String assignedUser = (String)table.getValueAt(row,2);
                 String status = (String)table.getValueAt(row,3);
                 String priority = (String)table.getValueAt(row,4);
-                Task editTask = new Task(taskId,title,"",assignedUser,status,priority,"");
-                CreateTaskDialog dialog = new CreateTaskDialog(null, editTask);
-                dialog.setVisible(true);
-                table.setValueAt(editTask.getTitle(), row, 1);
-                table.setValueAt(editTask.getAssignedUser(), row, 2);
-                table.setValueAt(editTask.getStatus(), row, 3);
-                table.setValueAt(editTask.getPriority(), row, 4);
+
+                // Tạo task từ dữ liệu hiện tại với đầy đủ tham số
+                Task editTask = new Task(
+                    taskId,           // id
+                    title,            // tieuDe
+                    "",              // moTa
+                    status,           // trangThai
+                    assignedUser,     // nguoiPhuTrach
+                    priority,         // doUuTien
+                    null,            // ngayTao
+                    null,            // hanChot
+                    "",              // mucDoHoanThanh
+                    ""               // nhanXet
+                );
+
+                // TODO: Mở dialog chỉnh sửa
+                // CreateTaskDialog dialog = new CreateTaskDialog(null, editTask, (DefaultTableModel)table.getModel(), row);
+                // dialog.setVisible(true);
+
+                JOptionPane.showMessageDialog(table, "Chức năng sửa đang phát triển cho task: " + title);
                 fireEditingStopped();
             });
 
             panel.getDeleteButton().addActionListener(e -> {
-                int confirm = JOptionPane.showConfirmDialog(table,"Xóa task này?","Xác nhận",JOptionPane.YES_NO_OPTION);
+                String taskId = table.getValueAt(row,0).toString();
+                String taskTitle = (String)table.getValueAt(row,1);
+
+                int confirm = JOptionPane.showConfirmDialog(table,
+                    "Xóa task '" + taskTitle + "'?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+
                 if(confirm == JOptionPane.YES_OPTION){
-                    int modelRow = table.convertRowIndexToModel(row);
-                    ((DefaultTableModel)table.getModel()).removeRow(modelRow);
+                    try {
+                        // Xóa từ database
+                        NhiemVuDAO dao = new NhiemVuDAO();
+                        boolean success = dao.delete(taskId);
+
+                        if(success) {
+                            // Xóa từ table
+                            int modelRow = table.convertRowIndexToModel(row);
+                            ((DefaultTableModel)table.getModel()).removeRow(modelRow);
+                            JOptionPane.showMessageDialog(table, "Đã xóa task thành công");
+
+                            // Reload data để cập nhật summary
+                            loadData((DefaultTableModel) table.getModel(), summaryBoxes);
+                        } else {
+                            JOptionPane.showMessageDialog(table, "Lỗi khi xóa task từ database");
+                        }
+                    } catch (Exception ex) {
+                        JOptionPane.showMessageDialog(table, "Lỗi: " + ex.getMessage());
+                        ex.printStackTrace();
+                    }
                 }
                 fireEditingStopped();
             });

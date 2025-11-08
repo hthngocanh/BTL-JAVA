@@ -4,13 +4,26 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.io.FileWriter;
+import java.util.List;
+import dao.NhiemVuDAO;
+import dao.NhanVienDAO;
+import model.NhiemVu;
+import model.NhanVien;
 
 public class DanhGiaPanel extends JPanel {
 
     private JTable assessTable;
     private JTextArea commentArea;
+    private NhiemVuDAO nhiemVuDAO;
+    private NhanVienDAO nhanVienDAO;
+    private JComboBox<String> statusFilterCombo;
+    private JComboBox<String> priorityFilterCombo;
+    private JTextField searchField;
 
     public DanhGiaPanel() {
+        nhiemVuDAO = new NhiemVuDAO();
+        nhanVienDAO = new NhanVienDAO();
+        
         setLayout(new BorderLayout(0, 10));
         setBackground(Color.WHITE);
         setBorder(new EmptyBorder(10, 10, 10, 10));
@@ -23,10 +36,10 @@ public class DanhGiaPanel extends JPanel {
         // 4 ô tóm tắt
         JPanel summaryBoxesPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
         summaryBoxesPanel.setOpaque(false);
-        summaryBoxesPanel.add(createSummaryBox("Quá hạn: 2", new Color(255, 220, 220)));
-        summaryBoxesPanel.add(createSummaryBox("Đang thực hiện: 1", new Color(220, 230, 255)));
-        summaryBoxesPanel.add(createSummaryBox("Hoàn thành: 2", new Color(220, 255, 220)));
-        summaryBoxesPanel.add(createSummaryBox("Cần làm: 1", new Color(230, 230, 230)));
+        summaryBoxesPanel.add(createSummaryBox("Quá hạn: 0", new Color(255, 220, 220)));
+        summaryBoxesPanel.add(createSummaryBox("Đang thực hiện: 0", new Color(220, 230, 255)));
+        summaryBoxesPanel.add(createSummaryBox("Hoàn thành: 0", new Color(220, 255, 220)));
+        summaryBoxesPanel.add(createSummaryBox("Cần làm: 0", new Color(230, 230, 230)));
 
         // Nút CSV
         JButton exportButton = new JButton("Xuất CSV");
@@ -54,22 +67,48 @@ public class DanhGiaPanel extends JPanel {
         contentPanel.setOpaque(false);
         contentPanel.setBorder(BorderFactory.createEtchedBorder());
 
-        // Bộ lọc
+        // Bộ lọc và tìm kiếm
         JPanel filterPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         filterPanel.setOpaque(false);
         filterPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
-        filterPanel.add(new JComboBox<>(new String[]{"Tất cả trạng thái"}));
-        filterPanel.add(new JComboBox<>(new String[]{"Tất cả độ ưu tiên"}));
+        
+        // Tìm kiếm
+        filterPanel.add(new JLabel("Tìm kiếm:"));
+        searchField = new JTextField(15);
+        filterPanel.add(searchField);
+        
+        JButton searchBtn = new JButton("🔍");
+        searchBtn.addActionListener(e -> performSearch());
+        filterPanel.add(searchBtn);
+        
+        // Lọc theo trạng thái
+        filterPanel.add(new JLabel("Trạng thái:"));
+        statusFilterCombo = new JComboBox<>(new String[]{
+            "Tất cả", "Cần làm", "Đang làm", "Hoàn thành", "Quá hạn"
+        });
+        statusFilterCombo.addActionListener(e -> applyFilters());
+        filterPanel.add(statusFilterCombo);
+        
+        // Lọc theo độ ưu tiên
+        filterPanel.add(new JLabel("Độ ưu tiên:"));
+        priorityFilterCombo = new JComboBox<>(new String[]{
+            "Tất cả", "Cao", "Trung bình", "Thấp"
+        });
+        priorityFilterCombo.addActionListener(e -> applyFilters());
+        filterPanel.add(priorityFilterCombo);
+        
+        // Nút sắp xếp deadline
+        JButton sortByDeadlineBtn = new JButton("⏰ Sắp xếp theo deadline");
+        sortByDeadlineBtn.addActionListener(e -> sortByDeadline());
+        filterPanel.add(sortByDeadlineBtn);
+        
         contentPanel.add(filterPanel, BorderLayout.NORTH);
 
         // Bảng đánh giá
-        String[] columns = {"STT", "Người phụ trách", "Tổng task", "Quá hạn", "Đang thực hiện",
-                "Hoàn thành", "Cần làm", "Mức độ hoàn thành", "Nhận xét"};
-        Object[][] data = {
-                {"1", "Anh", 5, 2, 1, 2, 0, "", ""},
-                {"2", "Bình", 3, 0, 0, 3, 0, "", ""}
-        };
-        assessTable = new JTable(new DefaultTableModel(data, columns));
+        String[] columns = {"ID", "Tiêu đề", "Người phụ trách", "Trạng thái", "Độ ưu tiên",
+                "Hạn chót", "Mức độ hoàn thành", "Nhận xét"};
+        DefaultTableModel model = new DefaultTableModel(columns, 0);
+        assessTable = new JTable(model);
         assessTable.setRowHeight(30);
 
         contentPanel.add(new JScrollPane(assessTable), BorderLayout.CENTER);
@@ -100,6 +139,102 @@ public class DanhGiaPanel extends JPanel {
         bottomPanel.add(savePanel, BorderLayout.SOUTH);
 
         add(bottomPanel, BorderLayout.SOUTH);
+        
+        // Load dữ liệu ban đầu
+        loadAllTasks();
+    }
+    
+    /**
+     * Load tất cả nhiệm vụ vào bảng
+     */
+    private void loadAllTasks() {
+        try {
+            List<NhiemVu> tasks = nhiemVuDAO.getAll();
+            updateTable(tasks);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Thực hiện tìm kiếm
+     */
+    private void performSearch() {
+        String keyword = searchField.getText().trim();
+        if (keyword.isEmpty()) {
+            loadAllTasks();
+            return;
+        }
+        
+        try {
+            List<NhiemVu> tasks = nhiemVuDAO.search(keyword);
+            updateTable(tasks);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Áp dụng bộ lọc
+     */
+    private void applyFilters() {
+        String statusFilter = (String) statusFilterCombo.getSelectedItem();
+        String priorityFilter = (String) priorityFilterCombo.getSelectedItem();
+        
+        try {
+            List<NhiemVu> tasks;
+            
+            // Lọc theo trạng thái
+            if (!"Tất cả".equals(statusFilter)) {
+                tasks = nhiemVuDAO.filterByStatus(statusFilter);
+            } else {
+                tasks = nhiemVuDAO.getAll();
+            }
+            
+            // Lọc thêm theo độ ưu tiên
+            if (!"Tất cả".equals(priorityFilter)) {
+                tasks = tasks.stream()
+                    .filter(t -> priorityFilter.equals(t.getDoUuTien()))
+                    .collect(java.util.stream.Collectors.toList());
+            }
+            
+            updateTable(tasks);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Sắp xếp theo deadline
+     */
+    private void sortByDeadline() {
+        try {
+            List<NhiemVu> tasks = nhiemVuDAO.getAllSortedByDeadline();
+            updateTable(tasks);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+    
+    /**
+     * Cập nhật bảng với danh sách nhiệm vụ
+     */
+    private void updateTable(List<NhiemVu> tasks) {
+        DefaultTableModel model = (DefaultTableModel) assessTable.getModel();
+        model.setRowCount(0);
+        
+        for (NhiemVu task : tasks) {
+            model.addRow(new Object[]{
+                task.getId(),
+                task.getTen(),
+                task.getNguoiPhuTrach() != null ? task.getNguoiPhuTrach() : "",
+                task.getTrangThai(),
+                task.getDoUuTien(),
+                task.getHanChot() != null ? task.getHanChot().toString() : "",
+                task.getMucDoHoanThanh() != null ? task.getMucDoHoanThanh() : "0",
+                task.getNhanXet() != null ? task.getNhanXet() : ""
+            });
+        }
     }
 
     // ===================== HỖ TRỢ =====================
